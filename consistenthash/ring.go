@@ -12,6 +12,7 @@ type keyEntry struct {
 	key string
 }
 
+// RingHashing assigns keys clockwise to one token per physical node.
 type RingHashing struct {
 	nodeSeed uint64
 	keySeed  uint64
@@ -22,6 +23,7 @@ type RingHashing struct {
 	keyPos   map[string]uint64
 }
 
+// NewRingHashing returns an empty single-token hash ring.
 func NewRingHashing(nodeSeed, keySeed uint64) *RingHashing {
 	return &RingHashing{
 		nodeSeed: nodeSeed,
@@ -37,7 +39,7 @@ func (h *RingHashing) nodePos(node string) uint64 {
 	return hash64(h.nodeSeed, node)
 }
 
-func (h *RingHashing) studentPos(key string) uint64 {
+func (h *RingHashing) keyPosition(key string) uint64 {
 	return hash64(h.keySeed, key)
 }
 
@@ -65,27 +67,31 @@ func (h *RingHashing) successor(pos uint64) string {
 	return h.ring[i].node
 }
 
-func (h *RingHashing) FindStudent(key string) (string, bool) {
+// Get returns the node currently assigned to key.
+func (h *RingHashing) Get(key string) (string, bool) {
 	node, ok := h.enrolled[key]
 	return node, ok
 }
 
+// Load returns the number of keys assigned to node.
 func (h *RingHashing) Load(node string) int {
 	return len(h.nodeKeys[node])
 }
 
-func (h *RingHashing) InsertStudent(key string) {
+// Set inserts key if it is not already present and at least one node exists.
+func (h *RingHashing) Set(key string) {
 	if _, ok := h.enrolled[key]; ok || len(h.ring) == 0 {
 		return
 	}
-	kp := h.studentPos(key)
+	kp := h.keyPosition(key)
 	node := h.successor(kp)
 	h.keyPos[key] = kp
 	h.enrolled[key] = node
 	h.nodeKeys[node] = insertKey(h.nodeKeys[node], keyEntry{pos: kp, key: key})
 }
 
-func (h *RingHashing) RemoveStudent(key string) {
+// Delete removes key. It is a no-op when key is absent.
+func (h *RingHashing) Delete(key string) {
 	node, ok := h.enrolled[key]
 	if !ok {
 		return
@@ -100,7 +106,8 @@ func (h *RingHashing) RemoveStudent(key string) {
 	}
 }
 
-func (h *RingHashing) OpenTutorial(node string) int {
+// AddNode adds one ring token and returns the number of keys reassigned.
+func (h *RingHashing) AddNode(node string) int {
 	if _, ok := h.npos[node]; ok {
 		return 0
 	}
@@ -149,7 +156,8 @@ func (h *RingHashing) claimArc(newNode, oldNode string, prev, end uint64) int {
 	return len(moved)
 }
 
-func (h *RingHashing) CloseTutorial(node string) int {
+// RemoveNode removes node and returns the number of keys reassigned or dropped.
+func (h *RingHashing) RemoveNode(node string) int {
 	yp, ok := h.npos[node]
 	if !ok {
 		return 0
@@ -162,26 +170,27 @@ func (h *RingHashing) CloseTutorial(node string) int {
 		return 0
 	}
 	h.ring = append(h.ring[:idx], h.ring[idx+1:]...)
-	students := h.nodeKeys[node]
+	keys := h.nodeKeys[node]
 	delete(h.nodeKeys, node)
-	if len(students) == 0 {
+	if len(keys) == 0 {
 		return 0
 	}
 	if len(h.ring) == 0 {
-		for _, entry := range students {
+		for _, entry := range keys {
 			delete(h.enrolled, entry.key)
 			delete(h.keyPos, entry.key)
 		}
-		return len(students)
+		return len(keys)
 	}
 	succ := h.ring[idx%len(h.ring)].node
-	for _, entry := range students {
+	for _, entry := range keys {
 		h.nodeKeys[succ] = insertKey(h.nodeKeys[succ], entry)
 		h.enrolled[entry.key] = succ
 	}
-	return len(students)
+	return len(keys)
 }
 
+// Nodes returns the physical node identifiers in lexical order.
 func (h *RingHashing) Nodes() []string {
 	out := make([]string, 0, len(h.npos))
 	for node := range h.npos {
@@ -191,6 +200,7 @@ func (h *RingHashing) Nodes() []string {
 	return out
 }
 
+// NodeCount returns the number of physical nodes.
 func (h *RingHashing) NodeCount() int {
 	return len(h.npos)
 }

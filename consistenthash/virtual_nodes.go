@@ -11,6 +11,7 @@ type virtualEntry struct {
 	replica int
 }
 
+// VirtualNodeHashing assigns keys using multiple ring tokens per physical node.
 type VirtualNodeHashing struct {
 	k        int
 	nodeSeed uint64
@@ -22,6 +23,7 @@ type VirtualNodeHashing struct {
 	keyPos   map[string]uint64
 }
 
+// NewVirtualNodeHashing returns an empty ring with k tokens per physical node.
 func NewVirtualNodeHashing(k int, nodeSeed, keySeed uint64) (*VirtualNodeHashing, error) {
 	if k < 1 {
 		return nil, fmt.Errorf("k must be >= 1, got %d", k)
@@ -37,6 +39,7 @@ func NewVirtualNodeHashing(k int, nodeSeed, keySeed uint64) (*VirtualNodeHashing
 	}, nil
 }
 
+// MustVirtualNodeHashing is NewVirtualNodeHashing but panics on invalid k.
 func MustVirtualNodeHashing(k int, nodeSeed, keySeed uint64) *VirtualNodeHashing {
 	h, err := NewVirtualNodeHashing(k, nodeSeed, keySeed)
 	if err != nil {
@@ -52,7 +55,7 @@ func (h *VirtualNodeHashing) vpos(node string, replica int) uint64 {
 	return hash64(h.nodeSeed, fmt.Sprintf("%s:%d", node, replica))
 }
 
-func (h *VirtualNodeHashing) studentPos(key string) uint64 {
+func (h *VirtualNodeHashing) keyPosition(key string) uint64 {
 	return hash64(h.keySeed, key)
 }
 
@@ -68,27 +71,31 @@ func (h *VirtualNodeHashing) successor(pos uint64) string {
 	return h.ring[i].node
 }
 
-func (h *VirtualNodeHashing) FindStudent(key string) (string, bool) {
+// Get returns the physical node currently assigned to key.
+func (h *VirtualNodeHashing) Get(key string) (string, bool) {
 	node, ok := h.enrolled[key]
 	return node, ok
 }
 
+// Load returns the number of keys assigned to a physical node.
 func (h *VirtualNodeHashing) Load(node string) int {
 	return len(h.nodeKeys[node])
 }
 
-func (h *VirtualNodeHashing) InsertStudent(key string) {
+// Set inserts key if it is not already present and at least one node exists.
+func (h *VirtualNodeHashing) Set(key string) {
 	if _, ok := h.enrolled[key]; ok || len(h.ring) == 0 {
 		return
 	}
-	kp := h.studentPos(key)
+	kp := h.keyPosition(key)
 	node := h.successor(kp)
 	h.keyPos[key] = kp
 	h.enrolled[key] = node
 	h.nodeKeys[node] = insertKey(h.nodeKeys[node], keyEntry{pos: kp, key: key})
 }
 
-func (h *VirtualNodeHashing) RemoveStudent(key string) {
+// Delete removes key. It is a no-op when key is absent.
+func (h *VirtualNodeHashing) Delete(key string) {
 	node, ok := h.enrolled[key]
 	if !ok {
 		return
@@ -103,7 +110,8 @@ func (h *VirtualNodeHashing) RemoveStudent(key string) {
 	}
 }
 
-func (h *VirtualNodeHashing) OpenTutorial(node string) int {
+// AddNode adds k ring tokens and returns the number of keys reassigned.
+func (h *VirtualNodeHashing) AddNode(node string) int {
 	if _, ok := h.nodes[node]; ok {
 		return 0
 	}
@@ -152,30 +160,31 @@ func (h *VirtualNodeHashing) claimArc(newNode, oldNode string, prev, end uint64)
 	return len(moved)
 }
 
-func (h *VirtualNodeHashing) CloseTutorial(node string) int {
+// RemoveNode removes all of node's tokens and returns keys reassigned or dropped.
+func (h *VirtualNodeHashing) RemoveNode(node string) int {
 	if _, ok := h.nodes[node]; !ok {
 		return 0
 	}
 	delete(h.nodes, node)
 	h.ring = filterVirtualEntries(h.ring, node)
-	students := h.nodeKeys[node]
+	keys := h.nodeKeys[node]
 	delete(h.nodeKeys, node)
-	if len(students) == 0 {
+	if len(keys) == 0 {
 		return 0
 	}
 	if len(h.ring) == 0 {
-		for _, entry := range students {
+		for _, entry := range keys {
 			delete(h.enrolled, entry.key)
 			delete(h.keyPos, entry.key)
 		}
-		return len(students)
+		return len(keys)
 	}
-	for _, entry := range students {
+	for _, entry := range keys {
 		succ := h.successor(entry.pos)
 		h.nodeKeys[succ] = insertKey(h.nodeKeys[succ], entry)
 		h.enrolled[entry.key] = succ
 	}
-	return len(students)
+	return len(keys)
 }
 
 func filterVirtualEntries(ring []virtualEntry, node string) []virtualEntry {
@@ -188,6 +197,7 @@ func filterVirtualEntries(ring []virtualEntry, node string) []virtualEntry {
 	return out
 }
 
+// Nodes returns the physical node identifiers in lexical order.
 func (h *VirtualNodeHashing) Nodes() []string {
 	out := make([]string, 0, len(h.nodes))
 	for node := range h.nodes {
@@ -197,6 +207,7 @@ func (h *VirtualNodeHashing) Nodes() []string {
 	return out
 }
 
+// NodeCount returns the number of physical nodes.
 func (h *VirtualNodeHashing) NodeCount() int {
 	return len(h.nodes)
 }

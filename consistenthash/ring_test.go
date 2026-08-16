@@ -16,10 +16,10 @@ func keyID(i int) string {
 func buildRing(n, m int) *RingHashing {
 	h := NewRingHashing(1, 2)
 	for y := 0; y < n; y++ {
-		h.OpenTutorial(nodeID(y))
+		h.AddNode(nodeID(y))
 	}
 	for x := 0; x < m; x++ {
-		h.InsertStudent(keyID(x))
+		h.Set(keyID(x))
 	}
 	return h
 }
@@ -28,7 +28,7 @@ func TestRingFindReturnsAssignedNode(t *testing.T) {
 	h := buildRing(5, 200)
 	nodes := setOf(h.Nodes())
 	for x := 0; x < 200; x++ {
-		node, ok := h.FindStudent(keyID(x))
+		node, ok := h.Get(keyID(x))
 		if !ok {
 			t.Fatalf("key %d not enrolled", x)
 		}
@@ -51,21 +51,21 @@ func TestRingLoadSumsToEnrolled(t *testing.T) {
 
 func TestRingNotEnrolledReturnsFalse(t *testing.T) {
 	h := NewRingHashing(1, 2)
-	h.OpenTutorial("0")
-	if _, ok := h.FindStudent("999"); ok {
+	h.AddNode("0")
+	if _, ok := h.Get("999"); ok {
 		t.Fatal("missing key should not be found")
 	}
 }
 
-func TestRingOpenTutorialMovesFewStudents(t *testing.T) {
+func TestRingAddNodeMovesFewKeys(t *testing.T) {
 	h := NewRingHashing(10, 20)
 	for y := 0; y < 4; y++ {
-		h.OpenTutorial(nodeID(y))
+		h.AddNode(nodeID(y))
 	}
 	for x := 0; x < 1000; x++ {
-		h.InsertStudent(keyID(x))
+		h.Set(keyID(x))
 	}
-	moved := h.OpenTutorial("99")
+	moved := h.AddNode("99")
 	if moved >= 500 {
 		t.Fatalf("moved = %d, want < 500", moved)
 	}
@@ -78,16 +78,16 @@ func TestRingOpenTutorialMovesFewStudents(t *testing.T) {
 	}
 }
 
-func TestRingCloseTutorialReassignsLoad(t *testing.T) {
+func TestRingRemoveNodeReassignsLoad(t *testing.T) {
 	h := NewRingHashing(3, 4)
 	for y := 0; y < 3; y++ {
-		h.OpenTutorial(nodeID(y))
+		h.AddNode(nodeID(y))
 	}
 	for x := 0; x < 300; x++ {
-		h.InsertStudent(keyID(x))
+		h.Set(keyID(x))
 	}
 	before := h.Load("1")
-	moved := h.CloseTutorial("1")
+	moved := h.RemoveNode("1")
 	if moved != before {
 		t.Fatalf("moved = %d, want previous load %d", moved, before)
 	}
@@ -103,12 +103,12 @@ func TestRingCloseTutorialReassignsLoad(t *testing.T) {
 	}
 }
 
-func TestRingRemoveStudent(t *testing.T) {
+func TestRingDelete(t *testing.T) {
 	h := NewRingHashing(1, 2)
-	h.OpenTutorial("0")
-	h.InsertStudent("alice")
-	h.RemoveStudent("alice")
-	if _, ok := h.FindStudent("alice"); ok {
+	h.AddNode("0")
+	h.Set("alice")
+	h.Delete("alice")
+	if _, ok := h.Get("alice"); ok {
 		t.Fatal("alice should have been removed")
 	}
 	if h.Load("0") != 0 {
@@ -119,16 +119,16 @@ func TestRingRemoveStudent(t *testing.T) {
 func TestRingOpenCloseKeepsAssignmentsValid(t *testing.T) {
 	h := NewRingHashing(7, 8)
 	for y := 0; y < 4; y++ {
-		h.OpenTutorial(nodeID(y))
+		h.AddNode(nodeID(y))
 	}
 	for x := 0; x < 400; x++ {
-		h.InsertStudent(keyID(x))
+		h.Set(keyID(x))
 	}
-	h.OpenTutorial("99")
-	h.CloseTutorial("99")
+	h.AddNode("99")
+	h.RemoveNode("99")
 	nodes := setOf(h.Nodes())
 	for x := 0; x < 400; x++ {
-		node, ok := h.FindStudent(keyID(x))
+		node, ok := h.Get(keyID(x))
 		if !ok {
 			t.Fatalf("key %d missing", x)
 		}
@@ -140,17 +140,17 @@ func TestRingOpenCloseKeepsAssignmentsValid(t *testing.T) {
 
 func TestRingEmptyAndMissingOperations(t *testing.T) {
 	h := NewRingHashing(1, 2)
-	h.InsertStudent("x")
-	if _, ok := h.FindStudent("x"); ok {
+	h.Set("x")
+	if _, ok := h.Get("x"); ok {
 		t.Fatal("insert with no nodes should be ignored")
 	}
-	if moved := h.OpenTutorial("0"); moved != 0 {
+	if moved := h.AddNode("0"); moved != 0 {
 		t.Fatalf("first open moved %d, want 0", moved)
 	}
 	if h.NodeCount() != 1 {
 		t.Fatalf("node count = %d, want 1", h.NodeCount())
 	}
-	if moved := h.CloseTutorial("999"); moved != 0 {
+	if moved := h.RemoveNode("999"); moved != 0 {
 		t.Fatalf("closing missing node moved %d, want 0", moved)
 	}
 }
@@ -160,15 +160,15 @@ func TestRingMovesLessThanNaive(t *testing.T) {
 	ring := NewRingHashing(1, 2)
 	naive := NewNaiveHashing(2)
 	for y := 0; y < n; y++ {
-		ring.OpenTutorial(nodeID(y))
-		naive.OpenTutorial(nodeID(y))
+		ring.AddNode(nodeID(y))
+		naive.AddNode(nodeID(y))
 	}
 	for x := 0; x < m; x++ {
-		ring.InsertStudent(keyID(x))
-		naive.InsertStudent(keyID(x))
+		ring.Set(keyID(x))
+		naive.Set(keyID(x))
 	}
-	ringMoved := ring.OpenTutorial(nodeID(n))
-	naiveMoved := naive.OpenTutorial(nodeID(n))
+	ringMoved := ring.AddNode(nodeID(n))
+	naiveMoved := naive.AddNode(nodeID(n))
 	if ringMoved >= naiveMoved/3 {
 		t.Fatalf("ring moved %d, naive moved %d", ringMoved, naiveMoved)
 	}

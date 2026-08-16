@@ -8,10 +8,10 @@ import (
 func buildVNode(k, n, m int) *VirtualNodeHashing {
 	h := MustVirtualNodeHashing(k, 1, 2)
 	for y := 0; y < n; y++ {
-		h.OpenTutorial(nodeID(y))
+		h.AddNode(nodeID(y))
 	}
 	for x := 0; x < m; x++ {
-		h.InsertStudent(keyID(x))
+		h.Set(keyID(x))
 	}
 	return h
 }
@@ -27,11 +27,11 @@ func TestVirtualNodesAllEnrolled(t *testing.T) {
 	}
 }
 
-func TestVirtualNodesFindStudent(t *testing.T) {
+func TestVirtualNodesGet(t *testing.T) {
 	h := buildVNode(50, 5, 1000)
 	nodes := setOf(h.Nodes())
 	for x := 0; x < 1000; x++ {
-		node, ok := h.FindStudent(keyID(x))
+		node, ok := h.Get(keyID(x))
 		if !ok {
 			t.Fatalf("key %d missing", x)
 		}
@@ -46,12 +46,12 @@ func TestVirtualNodesVarianceLowerThanRing(t *testing.T) {
 	ring := NewRingHashing(1, 2)
 	vnode := MustVirtualNodeHashing(150, 1, 2)
 	for y := 0; y < n; y++ {
-		ring.OpenTutorial(nodeID(y))
-		vnode.OpenTutorial(nodeID(y))
+		ring.AddNode(nodeID(y))
+		vnode.AddNode(nodeID(y))
 	}
 	for x := 0; x < m; x++ {
-		ring.InsertStudent(keyID(x))
-		vnode.InsertStudent(keyID(x))
+		ring.Set(keyID(x))
+		vnode.Set(keyID(x))
 	}
 	if coefficientOfVariation(ringLoads(ring)) <= coefficientOfVariation(vnodeLoads(vnode)) {
 		t.Fatalf("virtual-node load variation should be lower than ring hashing")
@@ -60,7 +60,7 @@ func TestVirtualNodesVarianceLowerThanRing(t *testing.T) {
 
 func TestVirtualNodesOpenAndClose(t *testing.T) {
 	h := buildVNode(50, 5, 1000)
-	if moved := h.OpenTutorial("99"); moved >= 500 {
+	if moved := h.AddNode("99"); moved >= 500 {
 		t.Fatalf("open moved %d, want < 500", moved)
 	}
 	total := 0
@@ -72,7 +72,7 @@ func TestVirtualNodesOpenAndClose(t *testing.T) {
 	}
 
 	load := h.Load("2")
-	moved := h.CloseTutorial("2")
+	moved := h.RemoveNode("2")
 	if moved != load {
 		t.Fatalf("close moved %d, want previous load %d", moved, load)
 	}
@@ -90,16 +90,16 @@ func TestVirtualNodesKOneMatchesRing(t *testing.T) {
 	ring := NewRingHashing(3, 4)
 	vnode := MustVirtualNodeHashing(1, 3, 4)
 	for y := 0; y < n; y++ {
-		ring.OpenTutorial(nodeID(y))
-		vnode.OpenTutorial(nodeID(y))
+		ring.AddNode(nodeID(y))
+		vnode.AddNode(nodeID(y))
 	}
 	for x := 0; x < m; x++ {
-		ring.InsertStudent(keyID(x))
-		vnode.InsertStudent(keyID(x))
+		ring.Set(keyID(x))
+		vnode.Set(keyID(x))
 	}
 	for x := 0; x < m; x++ {
-		ringNode, _ := ring.FindStudent(keyID(x))
-		vnodeNode, _ := vnode.FindStudent(keyID(x))
+		ringNode, _ := ring.Get(keyID(x))
+		vnodeNode, _ := vnode.Get(keyID(x))
 		if ringNode != vnodeNode {
 			t.Fatalf("key %d: ring=%q vnode=%q", x, ringNode, vnodeNode)
 		}

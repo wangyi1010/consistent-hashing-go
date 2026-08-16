@@ -5,10 +5,10 @@ import "testing"
 func TestNaiveLoadBalance(t *testing.T) {
 	h := NewNaiveHashing(2)
 	for y := 0; y < 5; y++ {
-		h.OpenTutorial(nodeID(y))
+		h.AddNode(nodeID(y))
 	}
 	for x := 0; x < 500; x++ {
-		h.InsertStudent(keyID(x))
+		h.Set(keyID(x))
 	}
 	total := 0
 	for _, node := range h.Nodes() {
@@ -21,13 +21,13 @@ func TestNaiveLoadBalance(t *testing.T) {
 
 func TestNaiveFindAndRemove(t *testing.T) {
 	h := NewNaiveHashing(2)
-	h.OpenTutorial("0")
-	h.InsertStudent("bob")
-	if got, ok := h.FindStudent("bob"); !ok || got != "0" {
-		t.Fatalf("FindStudent(bob) = %q, %v; want 0, true", got, ok)
+	h.AddNode("0")
+	h.Set("bob")
+	if got, ok := h.Get("bob"); !ok || got != "0" {
+		t.Fatalf("Get(bob) = %q, %v; want 0, true", got, ok)
 	}
-	h.RemoveStudent("bob")
-	if _, ok := h.FindStudent("bob"); ok {
+	h.Delete("bob")
+	if _, ok := h.Get("bob"); ok {
 		t.Fatal("bob should have been removed")
 	}
 	if h.Load("0") != 0 {
@@ -35,31 +35,31 @@ func TestNaiveFindAndRemove(t *testing.T) {
 	}
 }
 
-func TestNaiveOpenTutorialReassignsMany(t *testing.T) {
+func TestNaiveAddNodeReassignsMany(t *testing.T) {
 	h := NewNaiveHashing(5)
 	for y := 0; y < 4; y++ {
-		h.OpenTutorial(nodeID(y))
+		h.AddNode(nodeID(y))
 	}
 	for x := 0; x < 1000; x++ {
-		h.InsertStudent(keyID(x))
+		h.Set(keyID(x))
 	}
-	moved := h.OpenTutorial("99")
+	moved := h.AddNode("99")
 	if moved <= 500 {
 		t.Fatalf("moved = %d, want > 500", moved)
 	}
 }
 
-func TestNaiveCloseTutorial(t *testing.T) {
+func TestNaiveRemoveNode(t *testing.T) {
 	h := NewNaiveHashing(2)
 	for y := 0; y < 3; y++ {
-		h.OpenTutorial(nodeID(y))
+		h.AddNode(nodeID(y))
 	}
 	for x := 0; x < 300; x++ {
-		h.InsertStudent(keyID(x))
+		h.Set(keyID(x))
 	}
-	moved := h.CloseTutorial("1")
+	moved := h.RemoveNode("1")
 	if moved == 0 {
-		t.Fatal("close should move some students")
+		t.Fatal("close should move some keys")
 	}
 	total := 0
 	for _, node := range h.Nodes() {

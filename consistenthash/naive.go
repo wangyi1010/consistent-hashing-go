@@ -1,5 +1,6 @@
 package consistenthash
 
+// NaiveHashing assigns keys by taking their hash modulo the node count.
 type NaiveHashing struct {
 	keySeed  uint64
 	nodes    []string
@@ -7,6 +8,7 @@ type NaiveHashing struct {
 	loads    map[string]map[string]struct{}
 }
 
+// NewNaiveHashing returns an empty modular-hashing placement set.
 func NewNaiveHashing(keySeed uint64) *NaiveHashing {
 	return &NaiveHashing{
 		keySeed:  keySeed,
@@ -23,16 +25,19 @@ func (h *NaiveHashing) assign(key string) (string, bool) {
 	return h.nodes[idx], true
 }
 
-func (h *NaiveHashing) FindStudent(key string) (string, bool) {
+// Get returns the node currently assigned to key.
+func (h *NaiveHashing) Get(key string) (string, bool) {
 	node, ok := h.enrolled[key]
 	return node, ok
 }
 
+// Load returns the number of keys assigned to node.
 func (h *NaiveHashing) Load(node string) int {
 	return len(h.loads[node])
 }
 
-func (h *NaiveHashing) InsertStudent(key string) {
+// Set inserts key if it is not already present and at least one node exists.
+func (h *NaiveHashing) Set(key string) {
 	if _, ok := h.enrolled[key]; ok {
 		return
 	}
@@ -47,7 +52,8 @@ func (h *NaiveHashing) InsertStudent(key string) {
 	h.loads[node][key] = struct{}{}
 }
 
-func (h *NaiveHashing) RemoveStudent(key string) {
+// Delete removes key. It is a no-op when key is absent.
+func (h *NaiveHashing) Delete(key string) {
 	node, ok := h.enrolled[key]
 	if !ok {
 		return
@@ -56,7 +62,13 @@ func (h *NaiveHashing) RemoveStudent(key string) {
 	delete(h.loads[node], key)
 }
 
-func (h *NaiveHashing) OpenTutorial(node string) int {
+// AddNode adds node and returns the number of keys reassigned.
+func (h *NaiveHashing) AddNode(node string) int {
+	for _, existing := range h.nodes {
+		if existing == node {
+			return 0
+		}
+	}
 	h.nodes = append(h.nodes, node)
 	if h.loads[node] == nil {
 		h.loads[node] = make(map[string]struct{})
@@ -64,7 +76,8 @@ func (h *NaiveHashing) OpenTutorial(node string) int {
 	return h.reassignAll()
 }
 
-func (h *NaiveHashing) CloseTutorial(node string) int {
+// RemoveNode removes node and returns the number of keys reassigned or dropped.
+func (h *NaiveHashing) RemoveNode(node string) int {
 	idx := -1
 	for i, n := range h.nodes {
 		if n == node {
@@ -108,12 +121,14 @@ func (h *NaiveHashing) reassignAll() int {
 	return moved
 }
 
+// Nodes returns a copy of the nodes in modulus order.
 func (h *NaiveHashing) Nodes() []string {
 	out := make([]string, len(h.nodes))
 	copy(out, h.nodes)
 	return out
 }
 
+// NodeCount returns the number of nodes.
 func (h *NaiveHashing) NodeCount() int {
 	return len(h.nodes)
 }
